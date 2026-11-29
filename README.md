@@ -18,6 +18,71 @@ Frontend brief (no game knowledge needed): [docs/FRONTEND.md](docs/FRONTEND.md),
 - `helper/main.ts` – Windows helper: follows Game.log, syncs clock, posts events
 - Events are stored raw in `data/events.jsonl` so detection rules can be re-run.
 
+## Org bank (`/bank`)
+
+Linked from the timer header. Anyone with the link can see what the bank holds,
+where, and its recent activity. Bankers record **deposits**, **withdrawals** and
+**recounts** (enter the count the game shows; the difference is recorded as a
+correction). Mistakes are **voided**, never deleted, so every change keeps its
+who/when/why. Balances are computed from the ledger in `<DATA_DIR>/bank.sqlite`.
+
+- **Bankers:** in `/admin`, create a token of kind *Banker*. The banker signs in
+  on `/bank` with it (kept in an HttpOnly cookie). Revoking the token signs them
+  out. Banker and helper tokens are separate: neither works for the other's job.
+- **Item catalogue on the server:** build it locally (below), then copy it into
+  the data volume, e.g. `docker compose cp data/catalogue exec-hangars:/data/`.
+  The server picks up a new `catalogue.json` without a restart.
+- Code: `src/server/bankStore.ts` (ledger, tested), `src/ui/bank.functions.ts`
+  (server functions, banker checks), `src/ui/BankPage.tsx`, image route
+  `src/routes/bank-assets/$.ts`.
+
+## Org bank item catalogue
+
+`bun run catalogue` builds `data/catalogue/` (git-ignored): `catalogue.json`
+(items and commodities with bank category, unit and image), in-game icons
+extracted from your local `Data.p4k`, and item thumbnails cached from the
+[Star Citizen Wiki API](https://api.star-citizen.wiki). Open
+`data/catalogue/preview.html` to browse it. Rerun after each patch; cached
+thumbnails are kept. Options: `--game <LIVE folder>` (or `SC_GAME_DIR`),
+`--cached` (reuse the last wiki download), `--no-images`.
+Logic: `src/core/catalogue.ts`. Background: [docs/catalogue-spike.md](docs/catalogue-spike.md).
+
+## Storage finder (offline .exe)
+
+`sc-storage-finder.exe` answers "where did I leave that?" from the player's own
+logs. It reads `Game.log` and every `logbackups\*.log` (LIVE, PTU, ... found
+automatically, or `--game <folder>`), replays each storage-terminal move, and
+opens an HTML report: search box, filter by place, item pictures, and each
+item's in/out history. Typing in the console window searches too, and
+`sc-storage-finder.exe quartz smg` just prints the matches. `--patch latest|all|4.10`
+limits it to logs from one patch, read from each log's header (`Branch:
+sc-alpha-4.10.2`) so other patches' files are skipped unread; when the logs span
+several patches and no `--patch` is given, it asks (Enter = newest per channel).
+Nothing is sent
+anywhere; the report is written to `%LOCALAPPDATA%\exec-hangars\storage-finder.html`.
+
+- **Logged:** item, count, station and time for moves at storage terminals
+  (backpack ↔ storage, storing from hands, equipping or dropping from storage).
+- **Not logged:** quality, freight elevator cargo, items bought or rewarded
+  straight into storage, and anything before the oldest log. Items with more
+  taken out than seen going in are marked *partial history*. Multi-item moves
+  have no counts (*count unknown*).
+- **Names:** item names and thumbnails from the bank catalogue (Star Citizen
+  Wiki), other item and place names from the game's `global.ini`, plus rules
+  for storage codes such as `RR_P3_LEO` → Orbituary (`src/core/gameNames.ts`).
+- **Player guide:** [docs/FINDER.md](docs/FINDER.md) (also the release notes).
+- **Data pack:** `finder/data/` (names + thumbnails, about 7 MB) is committed,
+  because CI has no game install. After a patch: `bun run catalogue`, then
+  `bun run finder:data` (reads `global.ini` from your local `Data.p4k`), and
+  commit `finder/data/`.
+- **Build:** `bun run finder:build` → `dist-finder/sc-storage-finder.exe`;
+  `bun run finder` runs it from source. Log parsing: `src/core/storageLog.ts`.
+- **Releases:** `.github/workflows/finder-release.yml` builds it on pushes to
+  `main` that touch the finder (or via *Run workflow*) and publishes
+  `finder-v<N>`. These are never marked *latest*, so the helper's
+  `releases/latest/download/...` link is unaffected; players find them under
+  releases filtered by `finder`.
+
 ## Run
 
 ```

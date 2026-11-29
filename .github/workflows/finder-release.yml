@@ -1,0 +1,94 @@
+# Builds the offline storage finder and publishes it as a GitHub release.
+# Versions are a plain incrementing number: tags finder-v1, finder-v2, ...
+# Published with --latest=false so the helper's
+#   releases/latest/download/exec-hangars-helper.exe
+# link keeps pointing at the helper.
+#
+# The names/images pack (finder/data) is built locally from the game install
+# (`bun run finder:data`) and committed: CI has no Star Citizen install.
+name: Finder release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - finder/**
+      - src/core/storageLog.ts
+      - src/core/gameNames.ts
+      - scripts/build-finder.ts
+      - docs/FINDER.md
+      - package.json
+      - bun.lock
+      - .github/workflows/finder-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Never compute the same version number twice.
+concurrency:
+  group: finder-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+
+  release:
+    needs: test
+    # Bun can only write the .exe file details when compiling on Windows.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags are needed to find the last version
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      - name: Next version
+        id: version
+        run: |
+          # sed -n (not grep) so "no tags yet" isn't an error under bash -e -o pipefail
+          last=$(git tag -l 'finder-v*' | sed -n 's/^finder-v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          echo "number=$(( ${last:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Build sc-storage-finder.exe
+        run: |
+          bun scripts/build-finder.ts "${{ steps.version.outputs.number }}"
+          cd dist-finder && sha256sum sc-storage-finder.exe > sc-storage-finder.exe.sha256
+
+      - name: Smoke test
+        # No game logs on the runner: it must still start, load its embedded data and say so.
+        run: |
+          out=$(./dist-finder/sc-storage-finder.exe --game "$RUNNER_TEMP" test < /dev/null)
+          echo "$out"
+          grep -q "names from game build" <<< "$out"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          build=$(bun -e 'console.log(JSON.parse(await Bun.file("finder/data/names.dat").text()).gameBuild)')
+          gh release create "finder-v$VERSION" \
+            dist-finder/sc-storage-finder.exe \
+            dist-finder/sc-storage-finder.exe.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "Storage Finder $VERSION (names: game $build)" \
+            --notes-file docs/FINDER.md \
+            --latest=false

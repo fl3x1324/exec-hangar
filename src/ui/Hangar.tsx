@@ -113,6 +113,13 @@ export function Hangar() {
             )}
             <TrustChip status={status} />
             <Link
+              to="/bank"
+              className="rounded-full border border-sky-500/40 px-2.5 py-1 text-sky-200 hover:border-sky-400"
+              title="Org bank: what the org holds and where"
+            >
+              Org Bank
+            </Link>
+            <Link
               to="/helper"
               className="rounded-full border border-zinc-700 px-2.5 py-1 text-zinc-300 hover:border-zinc-500"
               title="Help keep the timer exact: Windows helper setup"

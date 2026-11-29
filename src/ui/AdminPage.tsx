@@ -13,7 +13,7 @@ import {
 import { fmtRel } from './format'
 import { downloadText, helperSettingsJson, SETTINGS_FILENAME } from './helperSettings'
 
-/** /admin: mint, list and revoke per-player helper tokens. */
+/** /admin: mint, list and revoke per-player helper and banker tokens. */
 export function AdminPage({ state }: { state: AdminState }) {
   const router = useRouter()
   const logout = useServerFn(adminLogout)
@@ -30,7 +30,7 @@ export function AdminPage({ state }: { state: AdminState }) {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-zinc-500">Exec Hangar · admin</div>
-            <div className="text-lg font-semibold uppercase tracking-[0.12em]">Helper tokens</div>
+            <div className="text-lg font-semibold uppercase tracking-[0.12em]">Player tokens</div>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <Link to="/" className="rounded-full border border-zinc-700 px-3 py-1 text-zinc-300 hover:border-zinc-500">
@@ -140,9 +140,10 @@ function Tokens({ tokens, onChange }: { tokens: AdminToken[]; onChange: () => vo
   const revoke = useServerFn(revokeHelperToken)
   const purge = useServerFn(purgeTokenEvents)
   const [name, setName] = useState('')
+  const [role, setRole] = useState<AdminToken['role']>('helper')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [minted, setMinted] = useState<{ name: string; token: string } | null>(null)
+  const [minted, setMinted] = useState<{ name: string; token: string; role: AdminToken['role'] } | null>(null)
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => setNow(Date.now()), [tokens])
 
@@ -170,7 +171,7 @@ function Tokens({ tokens, onChange }: { tokens: AdminToken[]; onChange: () => vo
             setBusy(true)
             setError(null)
             try {
-              const res = await create({ data: { name } })
+              const res = await create({ data: { name, role } })
               setMinted(res)
               setName('')
               onChange()
@@ -190,6 +191,13 @@ function Tokens({ tokens, onChange }: { tokens: AdminToken[]; onChange: () => vo
               onChange={(e) => setName(e.target.value)}
               className={`mt-1.5 ${input}`}
             />
+          </label>
+          <label className="text-sm text-zinc-400">
+            Kind
+            <select value={role} onChange={(e) => setRole(e.target.value as AdminToken['role'])} className={`mt-1.5 ${input}`}>
+              <option value="helper">Helper (timer reports)</option>
+              <option value="banker">Banker (edits the org bank)</option>
+            </select>
           </label>
           <button type="submit" disabled={busy || !name.trim()} className={primary}>
             {busy ? 'Creating…' : 'Create token'}
@@ -223,7 +231,7 @@ function Tokens({ tokens, onChange }: { tokens: AdminToken[]; onChange: () => vo
   )
 }
 
-function Minted({ name, token, onClose }: { name: string; token: string; onClose: () => void }) {
+function Minted({ name, token, role, onClose }: { name: string; token: string; role: AdminToken['role']; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const server = typeof window === 'undefined' ? '' : window.location.origin
   return (
@@ -253,6 +261,15 @@ function Minted({ name, token, onClose }: { name: string; token: string; onClose
           {copied ? 'copied' : 'copy'}
         </button>
       </div>
+      {role === 'banker' ? (
+        <p className="mt-4 text-xs text-zinc-400">
+          Banker token: {name} signs in on the{' '}
+          <Link to="/bank" className="underline decoration-zinc-600 underline-offset-2">
+            /bank
+          </Link>{' '}
+          page with it.
+        </p>
+      ) : (
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           onClick={() => downloadText(SETTINGS_FILENAME, helperSettingsJson(server, token))}
@@ -267,6 +284,7 @@ function Minted({ name, token, onClose }: { name: string; token: string; onClose
           </Link>
         </span>
       </div>
+      )}
     </div>
   )
 }
@@ -290,15 +308,24 @@ function TokenList({
           <div className="min-w-0">
             <div className="flex items-baseline gap-2">
               <span className="truncate font-semibold">{t.name}</span>
+              <span
+                className={`rounded-full px-1.5 py-px font-mono text-[10px] uppercase tracking-wider ring-1 ${
+                  t.role === 'banker' ? 'text-sky-300 ring-sky-400/40' : 'text-zinc-400 ring-white/10'
+                }`}
+              >
+                {t.role}
+              </span>
               {t.hint && <span className="font-mono text-xs text-zinc-500">…{t.hint}</span>}
             </div>
             <div className="mt-0.5 flex flex-wrap gap-x-4 font-mono text-[11px] text-zinc-500">
               {t.createdAt ? <span>created {rel(t.createdAt)}</span> : null}
               {t.revokedAt ? <span className="text-red-400/80">revoked {rel(t.revokedAt)}</span> : null}
               <span>last used {rel(t.lastUsedAt)}</span>
-              <span>
-                {t.events} report{t.events === 1 ? '' : 's'}
-              </span>
+              {t.role === 'helper' && (
+                <span>
+                  {t.events} report{t.events === 1 ? '' : 's'}
+                </span>
+              )}
             </div>
             {t.legacy && (
               <div className="mt-1 text-[11px] text-zinc-500">

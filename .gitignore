@@ -13,3 +13,5 @@ __unconfig*
 todos.json
 data
 dist-helper
+dist-finder
+!finder/data

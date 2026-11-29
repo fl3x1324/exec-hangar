@@ -11,10 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as BankRouteImport } from './routes/bank'
 import { Route as HelperRouteImport } from './routes/helper'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiStateRouteImport } from './routes/api/state'
 import { Route as ApiTimeRouteImport } from './routes/api/time'
+import { Route as BankAssetsSplatRouteImport } from './routes/bank-assets/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BankRoute = BankRouteImport.update({
+  id: '/bank',
+  path: '/bank',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HelperRoute = HelperRouteImport.update({
@@ -46,55 +53,85 @@ const ApiTimeRoute = ApiTimeRouteImport.update({
   path: '/api/time',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BankAssetsSplatRoute = BankAssetsSplatRouteImport.update({
+  id: '/bank-assets/$',
+  path: '/bank-assets/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/bank': typeof BankRoute
   '/helper': typeof HelperRoute
   '/api/events': typeof ApiEventsRoute
   '/api/state': typeof ApiStateRoute
   '/api/time': typeof ApiTimeRoute
+  '/bank-assets/$': typeof BankAssetsSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/bank': typeof BankRoute
   '/helper': typeof HelperRoute
   '/api/events': typeof ApiEventsRoute
   '/api/state': typeof ApiStateRoute
   '/api/time': typeof ApiTimeRoute
+  '/bank-assets/$': typeof BankAssetsSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/bank': typeof BankRoute
   '/helper': typeof HelperRoute
   '/api/events': typeof ApiEventsRoute
   '/api/state': typeof ApiStateRoute
   '/api/time': typeof ApiTimeRoute
+  '/bank-assets/$': typeof BankAssetsSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/admin' | '/helper' | '/api/events' | '/api/state' | '/api/time'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/helper' | '/api/events' | '/api/state' | '/api/time'
-  id:
-    | '__root__'
     | '/'
     | '/admin'
+    | '/bank'
     | '/helper'
     | '/api/events'
     | '/api/state'
     | '/api/time'
+    | '/bank-assets/$'
+  fileRoutesByTo: FileRoutesByTo
+  to:
+    | '/'
+    | '/admin'
+    | '/bank'
+    | '/helper'
+    | '/api/events'
+    | '/api/state'
+    | '/api/time'
+    | '/bank-assets/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/bank'
+    | '/helper'
+    | '/api/events'
+    | '/api/state'
+    | '/api/time'
+    | '/bank-assets/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  BankRoute: typeof BankRoute
   HelperRoute: typeof HelperRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiStateRoute: typeof ApiStateRoute
   ApiTimeRoute: typeof ApiTimeRoute
+  BankAssetsSplatRoute: typeof BankAssetsSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -111,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bank': {
+      id: '/bank'
+      path: '/bank'
+      fullPath: '/bank'
+      preLoaderRoute: typeof BankRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/helper': {
@@ -141,16 +185,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTimeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bank-assets/$': {
+      id: '/bank-assets/$'
+      path: '/bank-assets/$'
+      fullPath: '/bank-assets/$'
+      preLoaderRoute: typeof BankAssetsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  BankRoute: BankRoute,
   HelperRoute: HelperRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiStateRoute: ApiStateRoute,
   ApiTimeRoute: ApiTimeRoute,
+  BankAssetsSplatRoute: BankAssetsSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

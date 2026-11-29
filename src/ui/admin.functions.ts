@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { adminConfigured, checkPassword, endSession, isAdmin, requireAdmin, startSession } from '#/server/admin.server'
 import { allEvents, removeEventsByToken } from '#/server/store.server'
-import { LEGACY_TOKEN_ID, legacyToken, listTokens, mintToken, revokeToken } from '#/server/tokens.server'
+import { LEGACY_TOKEN_ID, legacyToken, listTokens, mintToken, revokeToken, type TokenRole } from '#/server/tokens.server'
 
 /**
  * Admin server functions for /admin. Every handler checks the session itself:
@@ -11,6 +11,8 @@ import { LEGACY_TOKEN_ID, legacyToken, listTokens, mintToken, revokeToken } from
 export type AdminToken = {
   id: string
   name: string
+  /** helper = sends Game.log reports; banker = can edit the org bank. */
+  role: TokenRole
   hint: string | null
   createdAt: number | null
   lastUsedAt: number | null
@@ -43,6 +45,7 @@ export const getAdminState = createServerFn({ method: 'GET' }).handler(async ():
     tokens.push({
       id: LEGACY_TOKEN_ID,
       name: 'Shared token (HELPER_TOKEN)',
+      role: 'helper',
       hint: null,
       createdAt: null,
       lastUsedAt: legacy.lastUsedAt,
@@ -76,11 +79,14 @@ export const adminLogout = createServerFn({ method: 'POST' }).handler(async () =
 })
 
 export const createHelperToken = createServerFn({ method: 'POST' })
-  .validator((data: { name: string }) => ({ name: String(data.name ?? '') }))
+  .validator((data: { name: string; role?: TokenRole }) => ({
+    name: String(data.name ?? ''),
+    role: data.role === 'banker' ? ('banker' as const) : ('helper' as const),
+  }))
   .handler(async ({ data }) => {
     requireAdmin()
-    const { token, info } = await mintToken(data.name)
-    return { token, name: info.name }
+    const { token, info } = await mintToken(data.name, data.role)
+    return { token, name: info.name, role: info.role }
   })
 
 export const revokeHelperToken = createServerFn({ method: 'POST' })
